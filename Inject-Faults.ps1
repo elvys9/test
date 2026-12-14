@@ -72,10 +72,25 @@ if ([string]::IsNullOrWhiteSpace($GroundTruthPath)) {
 }
 
 . (Join-Path $PSScriptRoot 'FaultInjection.Common.ps1')
-. (Join-Path $script:FiRepoRoot 'src\core\Environment.ps1')
-. (Join-Path $script:FiRepoRoot 'src\remediation\RemediationCatalog.ps1')
 
-$script:FiVersion = '1.1'
+# The injector is standalone: Windows edition comes from Get-FiEnvironment (no scanner needed).
+# The scanner's remediation catalog is loaded only if present, purely to annotate the fix tier.
+$script:FiHasRemediation = $false
+$remediationCatalog = Join-Path $script:FiRepoRoot 'src\remediation\RemediationCatalog.ps1'
+if (Test-Path -LiteralPath $remediationCatalog) {
+    . $remediationCatalog
+    $script:FiHasRemediation = $true
+}
+
+function Get-FiFixTier {
+    param([string]$ControlId)
+    if (-not $script:FiHasRemediation) { return 'n/d' }
+    $def = Get-RemediationDefinition -ControlId $ControlId
+    if ($null -ne $def) { return [string]$def.FixMode }
+    return 'assente'
+}
+
+$script:FiVersion = '1.2'
 
 # ===========================================================================
 # Write helpers specific to some faults
@@ -740,12 +755,11 @@ if ($List) {
     $senzaTarget = @($catalogoGuasti.Keys | Where-Object { -not $targetPerGuasto.ContainsKey($_) })
 
     $catalogoGuasti.Values | ForEach-Object {
-        $def = Get-RemediationDefinition -ControlId $_.Control
         [PSCustomObject]@{
             Id      = $_.Id
             Tipo    = $_.Type
             Atteso  = $_.ExpectedStatus
-            Tier    = $(if ($null -ne $def) { $def.FixMode } else { 'assente' })
+            Tier    = Get-FiFixTier -ControlId $_.Control
             TP      = $(if ($_.RequiresTamperOff) { 'off' } else { '' })
             Snap    = [int]$targetPerGuasto[$_.Id]
             HK      = (@($_.HkIds) + @($_.HkIdsApprox | ForEach-Object { "~$_" })) -join ','
@@ -772,7 +786,7 @@ if (-not $PSBoundParameters.ContainsKey('Confirm') -and -not $WhatIfPreference) 
 }
 
 # --- Fault selection --------------------------------------------------------
-$ambiente = Get-AmbienteSistema
+$ambiente = Get-FiEnvironment
 $grezzi = @($Controls | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToUpperInvariant() } | Where-Object { $_ })
 if ($Mode -eq 'Single' -and ($grezzi.Count -ne 1 -or $grezzi[0] -eq 'ALL')) {
     throw "Mode Single richiede esattamente un ID di guasto (ricevuto: $($grezzi -join ', '))."
@@ -868,7 +882,7 @@ foreach ($meta in $selezionati) {
     $applicato = @($modifiche | Where-Object { $_['changed'] }).Count -gt 0
     $stato = if ($null -ne $errore) { 'error' } elseif ($null -ne $esito) { $esito.State } else { 'injected' }
     $messaggio = if ($null -ne $errore) { $errore } elseif ($null -ne $esito) { $esito.Message } else { '' }
-    $definizioneFix = Get-RemediationDefinition -ControlId $meta.Control
+    $tierFix = Get-FiFixTier -ControlId $meta.Control
     $adesso = (Get-Date).ToString('o')
 
     $record = [ordered]@{
@@ -880,7 +894,7 @@ foreach ($meta in $selezionati) {
         expected_status              = $meta.ExpectedStatus
         expected_collateral          = @($meta.Collateral)
         expected_collateral_possible = @($meta.CollateralPossible)
-        expected_fix_tier            = $(if ($null -ne $definizioneFix) { [string]$definizioneFix.FixMode } else { 'assente' })
+        expected_fix_tier            = $tierFix
         hk_ids                       = @($meta.HkIds)
         hk_ids_approx                = @($meta.HkIdsApprox)
         requires_tamper_off          = $meta.RequiresTamperOff

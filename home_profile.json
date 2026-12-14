@@ -1,0 +1,1190 @@
+{
+  "schema_version": "0.2",
+  "profile": {
+    "name": "home",
+    "description": "Comprehensive Windows 11 security profile for home and workstation systems (Antivirus, File Security, Persistence, Network, and System Hardening)",
+    "target_os": "Windows 11"
+  },
+  "controls": [
+    {
+      "id": "HOME-FW-001",
+      "title": "Windows Firewall active on all profiles",
+      "category": "Firewall",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Windows Defender Firewall is enabled across Domain, Private, and Public profiles with DefaultInboundAction set to Block.",
+      "rationale": "The firewall is the first line of defense against unauthorized inbound connections. Disabling it exposes the system to network-based attacks.",
+      "check": {
+        "command_ref": "Firewall.ps1#Test-FirewallProfiles"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 9.1.1"
+      ]
+    },
+    {
+      "id": "HOME-UAC-001",
+      "title": "UAC (User Account Control) enabled",
+      "category": "UAC",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that User Account Control (UAC) is enabled via the EnableLUA registry value.",
+      "rationale": "UAC protects the operating system by prompting before elevated administrative operations. Disabling it allows any program to run with administrative privileges silently.",
+      "check": {
+        "registry": {
+          "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+          "name": "EnableLUA",
+          "operator": "eq",
+          "value": 1
+        }
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 2.3.17.6"
+      ]
+    },
+    {
+      "id": "HOME-UAC-002",
+      "title": "UAC prompts for elevation on Secure Desktop",
+      "category": "UAC",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that UAC requires elevation consent (ConsentPromptBehaviorAdmin in 1, 2, 5) on the Secure Desktop (PromptOnSecureDesktop = 1).",
+      "rationale": "If UAC does not prompt on the Secure Desktop, malicious processes can intercept or spoof confirmation dialogs to gain administrative privileges.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-UacSecureElevation"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 2.3.17.1 / 2.3.17.7"
+      ]
+    },
+    {
+      "id": "HOME-UAC-003",
+      "title": "UAC detects application installations",
+      "category": "UAC",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that UAC detects application installers and prompts for elevation (EnableInstallerDetection = 1).",
+      "rationale": "Installer detection helps prevent unauthorized software installations from running silently without user consent.",
+      "check": {
+        "registry": {
+          "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+          "name": "EnableInstallerDetection",
+          "operator": "eq",
+          "value": 1
+        }
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 2.3.17.3"
+      ]
+    },
+    {
+      "id": "HOME-ACC-001",
+      "title": "Guest account disabled",
+      "category": "Accounts",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the built-in local Guest account (SID ending in -501) is disabled.",
+      "rationale": "The Guest account allows anonymous local access to the system. If enabled, anyone can sign in without credentials.",
+      "check": {
+        "command_ref": "Accounts.ps1#Test-GuestAccount"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 1.1.1"
+      ]
+    },
+    {
+      "id": "HOME-ACC-002",
+      "title": "Built-in local Administrator account disabled",
+      "category": "Accounts",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the built-in local Administrator account (SID ending in -500) is disabled.",
+      "rationale": "The built-in Administrator account is a common target for brute-force attacks. Using a dedicated personal administrative account is more secure.",
+      "check": {
+        "command_ref": "Accounts.ps1#Test-AdminAccount"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 1.1.2"
+      ]
+    },
+    {
+      "id": "HOME-ACC-003",
+      "title": "No active local account without a password",
+      "category": "Accounts",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that all enabled local accounts require a password (PasswordRequired = True), excluding Microsoft Account / Windows Hello managed accounts.",
+      "rationale": "Accounts without passwords allow anyone with physical or network access to log in without authentication.",
+      "check": {
+        "command_ref": "Accounts.ps1#Test-AccountsPasswordRequired"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 1.1"
+      ]
+    },
+    {
+      "id": "HOME-UPD-001",
+      "title": "Automatic Windows Updates enabled",
+      "category": "Updates",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the Windows Update service (wuauserv) is not disabled and the NoAutoUpdate policy is not active.",
+      "rationale": "Security updates patch known vulnerabilities. Disabling automatic updates leaves the system exposed to exploitation.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-WindowsUpdateEnabled"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.108.2.1"
+      ]
+    },
+    {
+      "id": "HOME-UPD-002",
+      "title": "Official Windows Update server (no WSUS hijacking)",
+      "category": "Updates",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Windows Updates are not redirected to an unauthorized external WSUS server (WUServer).",
+      "rationale": "Malware can configure a rogue WSUS update server to block official Microsoft security patches or serve malicious payloads.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-WindowsUpdateAuthenticServer"
+      },
+      "references": [
+        "Microsoft Security Baseline Windows 11"
+      ]
+    },
+    {
+      "id": "HOME-AV-001",
+      "title": "Real-time antivirus protection active",
+      "category": "Antivirus",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Windows Defender real-time protection is enabled.",
+      "rationale": "Real-time protection inspects files on access and blocks known threats before they can execute.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderRealtime"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.47.4.1"
+      ]
+    },
+    {
+      "id": "HOME-AV-002",
+      "title": "Antivirus signatures up to date",
+      "category": "Antivirus",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Windows Defender antivirus signatures were updated within the last 7 days.",
+      "rationale": "Outdated antivirus signatures fail to detect recently discovered malware and exploit kits.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderSignatures"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.47"
+      ]
+    },
+    {
+      "id": "HOME-AV-003",
+      "title": "No active virus or malware threats detected by Defender",
+      "category": "Antivirus",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Queries Windows Defender threat catalog (Get-MpThreat / Get-MpThreatDetection) to ensure no active viruses or unresolved malware detections exist.",
+      "rationale": "Active threats indicate an ongoing infection or a malicious file that has not yet been quarantined or removed.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderNoActiveThreats"
+      },
+      "references": [
+        "Microsoft Defender Antivirus Threat Detection"
+      ]
+    },
+    {
+      "id": "HOME-AV-004",
+      "title": "Downloaded file scanning (IOAV) and behavior monitoring active",
+      "category": "Antivirus",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that BehaviorMonitorEnabled and IoavProtectionEnabled are active in Windows Defender.",
+      "rationale": "IOAV protection automatically scans all browser downloads and email attachments, while behavior monitoring blocks ransomware and suspicious process activity.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderBehaviorAndIoav"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.47.4"
+      ]
+    },
+    {
+      "id": "HOME-AV-005",
+      "title": "Potentially Unwanted Application (PUA) blocking enabled",
+      "category": "Antivirus",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that PUAProtection is set to 1 (Enabled / Block) in Windows Defender preferences.",
+      "rationale": "PUA protection blocks adware, cryptominers, intrusive toolbars, and unwanted bundled software downloaded from the Internet.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderPuaProtection"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.47.11"
+      ]
+    },
+    {
+      "id": "HOME-AV-006",
+      "title": "Tamper Protection and Cloud-delivered protection (MAPS) active",
+      "category": "Antivirus",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that IsTamperProtected is True and MAPSReporting (Cloud Protection) is enabled.",
+      "rationale": "Tamper Protection prevents malware from disabling Windows Defender via registry or commands, while Cloud MAPS helps block zero-day threats.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderTamperAndCloud"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.47.5"
+      ]
+    },
+    {
+      "id": "HOME-AV-007",
+      "title": "Periodic antivirus scan completed within the last 14 days",
+      "category": "Antivirus",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that a Quick or Full Windows Defender scan has completed within the last 14 days.",
+      "rationale": "Periodic scans detect dormant threats written to disk prior to the latest signature updates.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderRecentScan"
+      },
+      "references": [
+        "Microsoft Defender Antivirus Scheduled Scan"
+      ]
+    },
+    {
+      "id": "HOME-AV-008",
+      "title": "No dangerous folder or extension exclusions in Defender",
+      "category": "Antivirus",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that entire drives (C:\\), user directories (Downloads, Temp, Windows), or executable extensions (.exe, .ps1, .bat) are not excluded from antivirus scanning.",
+      "rationale": "Trojans and infostealers frequently add broad paths or executable extensions to Defender exclusions to evade detection.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderSafeExclusions"
+      },
+      "references": [
+        "MITRE ATT&CK T1562.001 - Disable or Modify Tools"
+      ]
+    },
+    {
+      "id": "HOME-FIL-001",
+      "title": "No disguised double-extension executables (Downloads, Desktop, Temp)",
+      "category": "File Security",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Performs a read-only scan of Downloads, Desktop, and Temp folders for disguised double-extension executables (e.g., invoice.pdf.exe, photo.jpg.scr, doc.txt.vbs).",
+      "rationale": "Double extensions are a common masquerading technique used to trick users into executing malware disguised as PDF documents or images.",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-SuspiciousDoubleExtensionFiles"
+      },
+      "references": [
+        "MITRE ATT&CK T1036.007 - Double File Extension"
+      ]
+    },
+    {
+      "id": "HOME-FIL-002",
+      "title": "No suspicious or obfuscated entries in Startup Run keys",
+      "category": "File Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Inspects HKCU/HKLM Run and RunOnce registry startup keys for executables launching from Temp directories or obfuscated PowerShell/script commands.",
+      "rationale": "Malware commonly achieves persistence via Run keys pointing to temporary folders or using hidden/encoded commands (-w hidden, -enc, mshta, wscript).",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-StartupPersistenceEntries"
+      },
+      "references": [
+        "MITRE ATT&CK T1547.001 - Registry Run Keys / Startup Folder"
+      ]
+    },
+    {
+      "id": "HOME-FIL-003",
+      "title": "Windows hosts file integrity (no hijacked security domains)",
+      "category": "File Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Inspects C:\\Windows\\System32\\drivers\\etc\\hosts to verify that Windows Update, Microsoft, or antivirus vendor domains are not blocked or redirected.",
+      "rationale": "Malware modifies the hosts file to block security updates and prevent access to antivirus vendor websites.",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-HostsFileIntegrity"
+      },
+      "references": [
+        "MITRE ATT&CK T1565.001 - Stored Data Manipulation"
+      ]
+    },
+    {
+      "id": "HOME-SYS-001",
+      "title": "Known file extensions visible in File Explorer",
+      "category": "Windows Settings",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that HideFileExt is set to 0 in HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced.",
+      "rationale": "Always displaying file extensions in File Explorer allows users to immediately identify executable files (.exe, .scr, .bat) disguised as documents.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-FileExtensionsVisible"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - User Explorer Settings"
+      ]
+    },
+    {
+      "id": "HOME-SYS-002",
+      "title": "AutoRun and AutoPlay disabled for removable USB drives",
+      "category": "Windows Settings",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that automatic execution when inserting USB drives or external media is disabled (NoDriveTypeAutoRun >= 145 or DisableAutoplay = 1).",
+      "rationale": "Disabling AutoRun and AutoPlay prevents malware on infected USB drives from executing automatically upon insertion.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-AutorunDisabled"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.8.3"
+      ]
+    },
+    {
+      "id": "HOME-SYS-003",
+      "title": "Microsoft Defender SmartScreen enabled for apps and files",
+      "category": "Windows Settings",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that SmartScreen is active for File Explorer and web content evaluation (EnableWebContentEvaluation).",
+      "rationale": "SmartScreen warns users before running unrecognized or potentially malicious applications downloaded from the Internet.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-SmartScreenEnabled"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.85.1"
+      ]
+    },
+    {
+      "id": "HOME-SYS-004",
+      "title": "Core Isolation / Memory Integrity (HVCI) active",
+      "category": "Windows Settings",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Hypervisor-Enforced Code Integrity (HVCI) is actively running via Win32_DeviceGuard runtime state.",
+      "rationale": "Memory Integrity uses hardware virtualization to prevent malicious code injection into high-security Windows kernel processes.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-MemoryIntegrityEnabled"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.5.2"
+      ]
+    },
+    {
+      "id": "HOME-SYS-005",
+      "title": "Anonymous enumeration of SAM accounts restricted",
+      "category": "Windows Settings",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that RestrictAnonymousSAM in HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa is set to 1.",
+      "rationale": "Prevents unauthenticated users on the local network from enumerating local account names on the system.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-AnonymousSamRestricted"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 2.3.10.2"
+      ]
+    },
+    {
+      "id": "HOME-RDP-001",
+      "title": "Remote Desktop (RDP) disabled",
+      "category": "Remote Desktop",
+      "severity": "alto",
+      "editions": [
+        "Pro"
+      ],
+      "description": "Verifies that Remote Desktop (RDP) is disabled via fDenyTSConnections = 1.",
+      "rationale": "RDP is one of the most frequently targeted attack vectors. If remote desktop access is not required, it should remain disabled.",
+      "check": {
+        "registry": {
+          "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server",
+          "name": "fDenyTSConnections",
+          "operator": "eq",
+          "value": 1
+        }
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.65.3.3.2"
+      ]
+    },
+    {
+      "id": "HOME-NET-001",
+      "title": "SMBv1 protocol disabled",
+      "category": "Network",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the legacy SMBv1 protocol is disabled.",
+      "rationale": "SMBv1 has critical known vulnerabilities (EternalBlue/WannaCry). Modern SMBv2/SMBv3 protocols should be used instead.",
+      "check": {
+        "command_ref": "Network.ps1#Test-Smb1Disabled"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.3.3"
+      ]
+    },
+    {
+      "id": "HOME-NET-002",
+      "title": "NetBIOS over TCP/IP disabled",
+      "category": "Network",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that NetBIOS over TCP/IP is disabled (NetbiosOptions = 2) on network interfaces.",
+      "rationale": "NetBIOS exposes host information and enables name-resolution spoofing attacks on local networks. It should be disabled when not required.",
+      "check": {
+        "command_ref": "Network.ps1#Test-NetbiosDisabled"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.5"
+      ]
+    },
+    {
+      "id": "HOME-NET-003",
+      "title": "LLMNR multicast name resolution disabled",
+      "category": "Network",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Link-Local Multicast Name Resolution (EnableMulticast = 0) is disabled.",
+      "rationale": "LLMNR is vulnerable to poisoning attacks (such as Responder) on local and public Wi-Fi networks, allowing attackers to capture NTLMv2 password hashes.",
+      "check": {
+        "command_ref": "Network.ps1#Test-LlmnrDisabled"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.5.4.2"
+      ]
+    },
+    {
+      "id": "HOME-ENC-001",
+      "title": "BitLocker or Device Encryption active on system drive",
+      "category": "Encryption",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that BitLocker or Windows Device Encryption is enabled on the system partition (C:).",
+      "rationale": "Full-disk encryption protects sensitive data at rest in the event of physical theft or loss of the device.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-BitLockerSystemDrive"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 6.2"
+      ]
+    },
+    {
+      "id": "HOME-PRV-001",
+      "title": "Windows telemetry set to minimum level",
+      "category": "Privacy",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Windows telemetry (AllowTelemetry) is configured to the minimum permitted level (<= 1).",
+      "rationale": "Minimizing telemetry limits the amount of diagnostic and usage data collected and transmitted to Microsoft.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-TelemetryMinimum"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.17.1"
+      ]
+    },
+    {
+      "id": "HOME-SEC-001",
+      "title": "UEFI Secure Boot active",
+      "category": "Advanced Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Secure Boot is enabled in UEFI firmware.",
+      "rationale": "Secure Boot prevents unsigned bootloaders from loading at startup, defending against rootkits and bootkits.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-SecureBoot"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.8.5.2"
+      ]
+    },
+    {
+      "id": "HOME-SEC-002",
+      "title": "LSA Protection (RunAsPPL) enabled",
+      "category": "Advanced Security",
+      "severity": "alto",
+      "editions": [
+        "Pro"
+      ],
+      "description": "Verifies that Local Security Authority (LSA) Protection (RunAsPPL) is enabled.",
+      "rationale": "LSA Protection blocks non-protected processes from injecting into LSASS and dumping credentials from memory (e.g., Mimikatz).",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-LsaProtection"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.3.1"
+      ]
+    },
+    {
+      "id": "HOME-SEC-003",
+      "title": "PowerShell Script Block Logging enabled",
+      "category": "Advanced Security",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that PowerShell Script Block Logging (EnableScriptBlockLogging) is enabled.",
+      "rationale": "Script Block Logging records executed PowerShell code blocks in the Windows Event Log, aiding detection of suspicious or obfuscated scripts.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-PsScriptBlockLogging"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.100.1"
+      ]
+    },
+    {
+      "id": "HOME-AV-009",
+      "title": "Ransomware protection (Controlled Folder Access) enabled",
+      "category": "Antivirus",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Windows Defender Controlled Folder Access (EnableControlledFolderAccess = 1) is enabled.",
+      "rationale": "Controlled Folder Access prevents ransomware and untrusted applications from encrypting or modifying protected personal directories (Documents, Pictures, Desktop).",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderRansomwareCartelle"
+      },
+      "references": [
+        "Microsoft Defender Exploit Guard - Controlled Folder Access"
+      ]
+    },
+    {
+      "id": "HOME-AV-010",
+      "title": "Microsoft Defender Network Protection (Exploit Guard) active",
+      "category": "Antivirus",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Microsoft Defender Network Protection (EnableNetworkProtection = 1) is active in Block mode.",
+      "rationale": "Network Protection blocks outbound connections to known phishing domains, malware C2 servers, and exploit hosts across all applications and browsers.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderNetworkProtection"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.47.11.1"
+      ]
+    },
+    {
+      "id": "HOME-FIL-004",
+      "title": "No suspicious or obfuscated Scheduled Tasks",
+      "category": "File Security",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Audits non-Microsoft Scheduled Tasks for executions from Temp/Public folders or obfuscated PowerShell/LOLBin commands.",
+      "rationale": "Malware frequently abuses Windows Scheduled Tasks to maintain persistent background execution at logon or on recurring timers.",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-TaskPianificatiSospetti"
+      },
+      "references": [
+        "MITRE ATT&CK T1053.005 - Scheduled Task/Job"
+      ]
+    },
+    {
+      "id": "HOME-FIL-005",
+      "title": "No system executable hijacking (IFEO Debugger Hijacking)",
+      "category": "File Security",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that no critical system or accessibility executable (sethc.exe, utilman.exe, taskmgr.exe, MsMpEng.exe) has a Debugger value in Image File Execution Options.",
+      "rationale": "Attackers abuse IFEO Debugger hijacking to install login-screen backdoors (Sticky Keys) or block security tools such as Task Manager and Defender.",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-HijackingIFEO"
+      },
+      "references": [
+        "MITRE ATT&CK T1546.012 - Image File Execution Options Injection"
+      ]
+    },
+    {
+      "id": "HOME-FIL-006",
+      "title": "No suspicious scripts or executables in Startup folders",
+      "category": "File Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Scans user and system Startup folders for suspicious scripts or executables (.vbs, .js, .bat, .cmd, .ps1, .hta, .scr).",
+      "rationale": "Any script or executable placed in the Startup folder is automatically launched every time a user signs in.",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-CartellaStartupUtente"
+      },
+      "references": [
+        "MITRE ATT&CK T1547.001 - Registry Run Keys / Startup Folder"
+      ]
+    },
+    {
+      "id": "HOME-ACC-004",
+      "title": "Account lockout policy enabled against brute-force attacks",
+      "category": "Accounts",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the Account Lockout Threshold is configured between 1 and 10 failed logon attempts.",
+      "rationale": "Without an account lockout threshold, an attacker or malware on the local network can perform unlimited password-guessing attempts.",
+      "check": {
+        "command_ref": "Accounts.ps1#Test-PoliticaBloccoAccount"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 1.2.2"
+      ]
+    },
+    {
+      "id": "HOME-ACC-005",
+      "title": "Minimal number of local Administrators group members (<= 2)",
+      "category": "Accounts",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the local Administrators group (SID S-1-5-32-544) contains no more than 2 enabled accounts.",
+      "rationale": "Minimizing accounts with administrative privileges reduces the attack surface and limits blast radius in the event of account compromise.",
+      "check": {
+        "command_ref": "Accounts.ps1#Test-LimiteAmministratoriLocali"
+      },
+      "references": [
+        "Principle of Least Privilege"
+      ]
+    },
+    {
+      "id": "HOME-NET-004",
+      "title": "No non-standard SMB network shares exposed",
+      "category": "Network",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that no user-defined SMB shares are exposed on the local network beyond default administrative shares.",
+      "rationale": "Exposed local network shares can be abused by ransomware or untrusted devices on the same Wi-Fi network to read or encrypt files.",
+      "check": {
+        "command_ref": "Network.ps1#Test-CondivisioniSmbPericolose"
+      },
+      "references": [
+        "MITRE ATT&CK T1135 - Network Share Discovery"
+      ]
+    },
+    {
+      "id": "HOME-NET-005",
+      "title": "Mandatory SMB digital signing enabled (anti-NTLM Relay)",
+      "category": "Network",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that RequireSecuritySignature = 1 is enforced for both SMB Server and SMB Client.",
+      "rationale": "Mandatory SMB packet signing prevents local network attackers from intercepting and relaying credentials via SMB/NTLM Relay attacks.",
+      "check": {
+        "command_ref": "Network.ps1#Test-FirmaSmbObbligatoria"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 2.3.8.1 / 2.3.9.2"
+      ]
+    },
+    {
+      "id": "HOME-NET-006",
+      "title": "Windows Remote Management (WinRM / PowerShell Remoting) disabled",
+      "category": "Network",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the WinRM service is stopped so remote administration ports 5985/5986 are not exposed.",
+      "rationale": "On personal desktops and laptops, WinRM exposes a remote PowerShell execution endpoint frequently abused for lateral movement.",
+      "check": {
+        "command_ref": "Network.ps1#Test-WinRmDisabilitatoOSicuro"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 5.39 / 18.9.102.2.2"
+      ]
+    },
+    {
+      "id": "HOME-NET-007",
+      "title": "WPAD automatic web proxy discovery disabled (anti-MITM)",
+      "category": "Network",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Web Proxy Auto-Discovery (WPAD) is disabled in the registry or via the WinHttpAutoProxySvc service.",
+      "rationale": "An attacker on the same LAN or Wi-Fi network can spoof WPAD responses to intercept and proxy all web traffic from the machine.",
+      "check": {
+        "command_ref": "Network.ps1#Test-WpadDisabilitato"
+      },
+      "references": [
+        "MITRE ATT&CK T1557.001 - LLMNR/NBT-NS/WPAD Poisoning"
+      ]
+    },
+    {
+      "id": "HOME-SYS-006",
+      "title": "WDigest credential protection (no cleartext passwords in memory)",
+      "category": "Windows Settings",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Anti-tampering check verifying that WDigest UseLogonCredential is set to 0 (or absent) to prevent cleartext password caching in LSASS.",
+      "rationale": "If an attacker sets WDigest UseLogonCredential to 1, Windows caches user passwords in plaintext in RAM, enabling credential theft.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-WDigestDisabilitato"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.4.8"
+      ]
+    },
+    {
+      "id": "HOME-SYS-007",
+      "title": "Windows Remote Assistance disabled",
+      "category": "Windows Settings",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that fAllowToGetHelp is set to 0 in the Remote Assistance registry key.",
+      "rationale": "Disabling Remote Assistance reduces the risk of unauthorized remote support connections to the computer.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-AssistenzaRemotaDisabilitata"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.65.2"
+      ]
+    },
+    {
+      "id": "HOME-SYS-008",
+      "title": "Remote Registry service disabled",
+      "category": "Windows Settings",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the RemoteRegistry service is disabled (Start = 4) and not running.",
+      "rationale": "The Remote Registry service allows remote reading and modification of the Windows registry over the network.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-RegistroRemotoDisabilitato"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 5.27"
+      ]
+    },
+    {
+      "id": "HOME-SEC-006",
+      "title": "Microsoft Vulnerable Driver Blocklist (anti-BYOVD) enabled",
+      "category": "Advanced Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Microsoft's Vulnerable Driver Blocklist (VulnerableDriverBlocklistEnable = 1) is enabled in CI\\Config.",
+      "rationale": "Prevents loading signed drivers with known vulnerabilities abused in Bring Your Own Vulnerable Driver (BYOVD) attacks to disable EDR/Defender in the kernel.",
+      "check": {
+        "registry": {
+          "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
+          "name": "VulnerableDriverBlocklistEnable",
+          "operator": "eq",
+          "value": 1
+        }
+      },
+      "references": [
+        "Microsoft Security Baseline Windows 11 - Driver Block Rules",
+        "MITRE ATT&CK T1068 - Exploitation for Privilege Escalation (BYOVD)"
+      ]
+    },
+    {
+      "id": "HOME-SEC-007",
+      "title": "Smart App Control (SAC) active",
+      "category": "Advanced Security",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies Smart App Control status (VerifiedAndReputablePolicyState = 1 Enforced or 2 Evaluation) in Control\\CI\\Policy.",
+      "rationale": "Smart App Control blocks untrusted, unsigned, or potentially malicious applications at the OS level on Windows 11.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-SmartAppControl"
+      },
+      "references": [
+        "Microsoft Windows 11 Security - Smart App Control",
+        "Harden-Windows-Security Baseline"
+      ]
+    },
+    {
+      "id": "HOME-AV-011",
+      "title": "Microsoft Defender Attack Surface Reduction (ASR) rules active",
+      "category": "Antivirus",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies via Get-MpPreference that ASR rules are configured in Block (1) or Warn (6) mode, including LSASS credential theft protection and obfuscated script blocking.",
+      "rationale": "ASR rules block common ransomware and fileless malware techniques such as LSASS credential dumping, malicious Office macros, and obfuscated scripts.",
+      "check": {
+        "command_ref": "Defender.ps1#Test-DefenderAsrRules"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - 18.9.47.5",
+        "Microsoft Defender Exploit Guard - Attack Surface Reduction"
+      ]
+    },
+    {
+      "id": "HOME-SEC-008",
+      "title": "Hardware security chip TPM 2.0 present and ready",
+      "category": "Advanced Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies via Get-Tpm (or Win32_Tpm) that a TPM 2.0 module is present and ready for use (TpmPresent = True, TpmReady = True).",
+      "rationale": "TPM 2.0 provides the hardware root of trust required by BitLocker, Windows Hello, Secure Boot, and Credential Guard.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-Tpm20Ready"
+      },
+      "references": [
+        "Microsoft Windows 11 Hardware Security Baseline - TPM 2.0"
+      ]
+    },
+    {
+      "id": "HOME-NET-008",
+      "title": "Legacy TLS 1.0/1.1 disabled and DNS over HTTPS (DoH) supported",
+      "category": "Network",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that TLS 1.0 and TLS 1.1 are not forced enabled in SCHANNEL and that the DNS client supports DNS over HTTPS (DoH).",
+      "rationale": "Disabling TLS 1.0/1.1 prevents cryptographic downgrade attacks (BEAST/POODLE), while DNS over HTTPS encrypts DNS queries against interception and spoofing.",
+      "check": {
+        "command_ref": "Network.ps1#Test-LegacyTlsAndDoh"
+      },
+      "references": [
+        "IETF RFC 8996 - Deprecating TLS 1.0 and TLS 1.1",
+        "IETF RFC 8484 - DNS Queries over HTTPS (DoH)"
+      ]
+    },
+    {
+      "id": "HOME-SYS-009",
+      "title": "Windows Script Host (WSH) disabled against malicious .vbs/.js scripts",
+      "category": "Windows Settings",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Windows Script Host (wscript.exe/cscript.exe) is disabled by setting Enabled = 0 in Windows Script Host\\Settings.",
+      "rationale": "Disabling WSH blocks automatic execution of VBScript (.vbs/.vbe) and JScript (.js/.jse) droppers commonly delivered via phishing campaigns.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-WshDisabled"
+      },
+      "references": [
+        "HardeningKitty - Windows Script Host Hardening",
+        "MITRE ATT&CK T1059.005 / T1059.007"
+      ]
+    },
+    {
+      "id": "HOME-SEC-009",
+      "title": "Secure PowerShell ExecutionPolicy (no Unrestricted or Bypass scopes)",
+      "category": "Advanced Security",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies via Get-ExecutionPolicy -List that no persistent scope (MachinePolicy, UserPolicy, LocalMachine, CurrentUser) is set to Unrestricted or Bypass.",
+      "rationale": "An overly permissive ExecutionPolicy allows unsigned or Internet-downloaded PowerShell scripts to run without restriction.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-PowerShellExecutionPolicySecure"
+      },
+      "references": [
+        "Microsoft PowerShell Security Best Practices",
+        "HardeningKitty - PowerShell Execution Policy"
+      ]
+    },
+    {
+      "id": "HOME-UAC-004",
+      "title": "Windows 11 Administrator Protection (JIT) active",
+      "category": "UAC",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that Windows 11 24H2/25H2/26H2 just-in-time Administrator Protection is enabled via TypeOfAdminApprovalMode = 2 in Policies\\System.",
+      "rationale": "Administrator Protection creates a separate hidden admin account with just-in-time elevation tokens, preventing malware from silently inheriting a standing admin token.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-AdministratorProtection"
+      },
+      "references": [
+        "Microsoft Security Baseline Windows 11 25H2/26H2 - Administrator Protection"
+      ]
+    },
+    {
+      "id": "HOME-FIL-007",
+      "title": "No fileless persistence via WMI Event Subscriptions",
+      "category": "File Security",
+      "severity": "critico",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Queries the root\\subscription namespace in read-only mode to ensure no suspicious CommandLineEventConsumer, ActiveScriptEventConsumer, or EventFilter objects exist.",
+      "rationale": "Attackers abuse permanent WMI event subscriptions to achieve stealthy fileless persistence outside standard Run keys, executing scripts or commands on system events.",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-WmiEventSubscriptions"
+      },
+      "references": [
+        "MITRE ATT&CK T1546.003 - Windows Management Instrumentation Event Subscription"
+      ]
+    },
+    {
+      "id": "HOME-FIL-008",
+      "title": "No policy-forced browser extensions (Chrome / Edge)",
+      "category": "File Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that ExtensionInstallForcelist registry keys in HKLM/HKCU for Google Chrome and Microsoft Edge do not contain forced extensions.",
+      "rationale": "Malware, adware, and infostealers often force silent installation of malicious browser extensions via ExtensionInstallForcelist, preventing users from removing them via the browser UI.",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-BrowserForcedExtensions"
+      },
+      "references": [
+        "MITRE ATT&CK T1176 - Browser Extensions"
+      ]
+    },
+    {
+      "id": "HOME-SEC-010",
+      "title": "Windows Event Log integrity and no recent Security log clearing (Event ID 1102)",
+      "category": "Advanced Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the Windows Event Log service (EventLog) is running and queries the Security event log for log-clearing events (Event ID 1102) in the last 30 days.",
+      "rationale": "Attackers frequently stop the Event Log service or clear the Security log (Event ID 1102) to hide intrusion evidence and evade forensic investigation.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-EventLogIntegrity"
+      },
+      "references": [
+        "MITRE ATT&CK T1070.001 - Clear Windows Event Logs",
+        "CIS Benchmark Windows 11 - Event Log Service"
+      ]
+    },
+    {
+      "id": "HOME-SYS-010",
+      "title": "PrintNightmare printer driver installation protection enabled",
+      "category": "Windows Settings",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Verifies that the Print Spooler service is disabled or that Point and Print driver installation is not overridden via RestrictDriverInstallationToAdministrators = 0.",
+      "rationale": "Allowing non-administrators to install printer drivers via Point and Print exposes Windows to PrintNightmare (CVE-2021-34527) local privilege escalation and remote code execution.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-PrintNightmareProtection"
+      },
+      "references": [
+        "Microsoft CVE-2021-34527 - PrintNightmare Mitigation",
+        "Microsoft Security Baseline Windows 11"
+      ]
+    },
+    {
+      "id": "HOME-FIL-009",
+      "title": "No vulnerable unquoted service executable paths",
+      "category": "File Security",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Audits registered Windows services (Win32_Service) for third-party executable paths containing spaces that are not enclosed in quotation marks.",
+      "rationale": "Unquoted service paths containing spaces outside SystemRoot allow local privilege escalation by placing a malicious executable earlier in Windows path resolution order.",
+      "check": {
+        "command_ref": "FileSecurity.ps1#Test-UnquotedServicePaths"
+      },
+      "references": [
+        "MITRE ATT&CK T1574.009 - Path Interception by Unquoted Path"
+      ]
+    },
+    {
+      "id": "HOME-SEC-011",
+      "title": "Kernel DMA Protection enabled against external PCIe/Thunderbolt attacks",
+      "category": "Advanced Security",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Queries Win32_DeviceGuard AvailableSecurityProperties for hardware Kernel DMA Protection support and verifies it is not disabled via DeviceEnumerationPolicy = 2.",
+      "rationale": "Kernel DMA Protection leverages hardware IOMMU isolation to block rogue external PCIe or Thunderbolt peripherals from performing unauthorized direct memory access.",
+      "check": {
+        "command_ref": "SystemSecurity.ps1#Test-KernelDmaProtection"
+      },
+      "references": [
+        "Microsoft Secured-core PC - Kernel DMA Protection"
+      ]
+    },
+    {
+      "id": "HOME-NET-009",
+      "title": "No insecure Wi-Fi profiles configured for AutoConnect",
+      "category": "Network",
+      "severity": "medio",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Parses saved WLAN XML profiles under C:\\ProgramData\\Microsoft\\Wlansvc\\Profiles\\Interfaces in read-only mode to ensure no open, shared, WEP, WPA, WPAPSK, or TKIP network is configured with connectionMode set to auto.",
+      "rationale": "Automatic connection to open, WEP, or legacy WPA/TKIP wireless networks exposes traffic to passive eavesdropping and Evil Twin / Adversary-in-the-Middle attacks whenever an attacker broadcasts a matching SSID.",
+      "check": {
+        "command_ref": "Network.ps1#Test-InsecureWifiProfiles"
+      },
+      "references": [
+        "NIST SP 800-153 - Guidelines for Securing Wireless Local Area Networks",
+        "MITRE ATT&CK T1557 - Adversary-in-the-Middle"
+      ]
+    },
+    {
+      "id": "HOME-NET-010",
+      "title": "No high-risk TCP ports exposed on all network interfaces",
+      "category": "Network",
+      "severity": "alto",
+      "editions": [
+        "Home",
+        "Pro"
+      ],
+      "description": "Inspects listening TCP sockets via Get-NetTCPConnection (excluding loopback addresses and RPC port 135) to verify that high-risk remote-access, legacy, or backdoor ports (21, 23, 69, 139, 1433, 3389, 4444, 5900, 5985, 5986, 6379) are not exposed.",
+      "rationale": "Unrestricted remote-administration, unencrypted legacy, or database TCP services bound to non-loopback interfaces significantly expand the network attack surface for brute-force, lateral movement, and exploitation.",
+      "check": {
+        "command_ref": "Network.ps1#Test-HighRiskListeningPorts"
+      },
+      "references": [
+        "CIS Benchmark Windows 11 - Network Exposure",
+        "MITRE ATT&CK T1021 - Remote Services"
+      ]
+    }
+  ]
+}

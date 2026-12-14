@@ -56,7 +56,15 @@ if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
 }
 
 . (Join-Path $PSScriptRoot 'FaultInjection.State.ps1')
-. (Join-Path $script:FiRepoRoot 'src\remediation\RemediationCatalog.ps1')
+
+# The fix tier is read from ground_truth.json (the injector records it). The scanner's remediation
+# catalog is loaded only if present, as a fallback for faults without a recorded tier.
+$script:FiHasRemediation = $false
+$remediationCatalog = Join-Path $script:FiRepoRoot 'src\remediation\RemediationCatalog.ps1'
+if (Test-Path -LiteralPath $remediationCatalog) {
+    . $remediationCatalog
+    $script:FiHasRemediation = $true
+}
 
 $script:TierAuto = @('AutoSafe', 'AutoReboot', 'Guided')
 
@@ -233,8 +241,14 @@ foreach ($rep in $daAnalizzare) {
 
         $controllo = $meta.Control
         $infoControllo = if ($catalogoControlli.Contains($controllo)) { $catalogoControlli[$controllo] } else { $null }
-        $def = Get-RemediationDefinition -ControlId $controllo
-        $tier = if ($null -ne $def) { [string]$def.FixMode } else { 'assente' }
+        $tier = if ($null -ne $g -and $g['expected_fix_tier']) {
+            [string]$g['expected_fix_tier']
+        }
+        elseif ($script:FiHasRemediation) {
+            $def = Get-RemediationDefinition -ControlId $controllo
+            if ($null -ne $def) { [string]$def.FixMode } else { 'assente' }
+        }
+        else { 'n/d' }
 
         $stato = if ($null -ne $g) { [string]$g['state'] } else { 'not_selected' }
         $iniettato = ($stato -like 'injected*')

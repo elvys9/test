@@ -114,8 +114,10 @@ and `EnableAutoDoh`). Each target stores stable `value` fields, volatile `info` 
 | `Get-StateSnapshot.ps1` | read-only state snapshot | no |
 | `Run-Campaign.ps1` | repetition runner | yes (VM only) |
 | `Analyze-Campaign.ps1` | `results.csv` + `summary.md` | no |
-| `Start-FaultCampaign.ps1` | one-command launcher: downloads a pinned commit, opens the window | no (downloads code to `C:\fi-campaign-src`) |
-| `Start-CampaignUI.ps1` | WPF window: safety checks, repetitions, steps, live log, buttons | no (runs the scripts above) |
+| `Start-FaultCampaign.ps1` | one-command launcher: pinned download, opens the injection window (`-FullCampaign` for the automated campaign) | no (downloads code to `C:\fi-campaign-src`) |
+| `Inject-UI.ps1` | injection-only WPF window: safety checks, fault list with state, inject buttons | no (runs the injector) |
+| `Start-CampaignUI.ps1` | automated-campaign WPF window: repetitions, steps, live log | no (runs the scripts above) |
+| `home_profile.json` | the 64-control catalog, bundled so the injector runs without the scanner | no |
 | `FaultInjection.State.ps1` | fault metadata, state readers, snapshot manifest, comparison | no |
 | `FaultInjection.Common.ps1` | guard, writers, ground-truth persistence | yes (via the injector) |
 | `tests/*.Tests.ps1` | read-only AST checks, manifest coverage, synthetic analysis | no |
@@ -125,21 +127,28 @@ and `EnableAutoDoh`). Each target stores stable `value` fields, volatile `info` 
 On the VM (elevated PowerShell, same user that uses the scanner, VM console rather than RDP or
 WinRM because the autofix guardrails block the RDP/WinRM fixes inside those sessions).
 
-**One command.** The launcher downloads the campaign at a pinned commit (branch names are
-refused, so every repetition runs the same code), adds the scanner at commit `d32eeda` when the
-campaign repository does not contain `src/`, downloads HardeningKitty at the commit of the finding
-lists, and opens the window. It refuses before downloading anything on a machine that is not a VM,
-lacks the marker file or is not elevated. After each VM snapshot restore the same command is run
-again.
+**One command.** `https://github.com/elvys9/test` is the injection-only repository (scripts at the
+root, no scanner). By default the launcher downloads **only** that repository at a pinned commit and
+opens the injection window; you then run your own scanner to detect and fix. It refuses before
+downloading anything on a machine that is not a VM or not elevated, and creates the consent file
+after you type the VM computer name.
 
 ```powershell
-$c=(irm https://api.github.com/repos/elvys9/test/commits/main).sha; & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/elvys9/test/$c/Start-FaultCampaign.ps1"))) -Commit $c -OutputDirectory Z:\campagna
+$c=(irm https://api.github.com/repos/elvys9/test/commits/main).sha; & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/elvys9/test/$c/Start-FaultCampaign.ps1"))) -Commit $c
 ```
 
-The published copy at `https://github.com/elvys9/test` contains only the campaign (scripts at the
-repository root); the launcher downloads the scanner separately at commit `d32eeda` and rebuilds
+The injection scripts are standalone (the control catalog is bundled as `home_profile.json`; the
+Windows edition is read directly; the fix-tier annotation is optional). Only the **automated
+campaign** below reuses the scanner.
+
+**Automated campaign (`-FullCampaign`).** This runs inject → scan → Auto-Fix → rollback with the
+scanner itself, so it also downloads the scanner at commit `d32eeda` and HardeningKitty, rebuilding
 the `experiments/fault-injection` layout. For the whole campaign the same hash should be reused
 (`$c='<hash>'`); `launches.log` in the results folder records every launch and warns on changes.
+
+```powershell
+$c=(irm https://api.github.com/repos/elvys9/test/commits/main).sha; & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/elvys9/test/$c/Start-FaultCampaign.ps1"))) -Commit $c -FullCampaign -OutputDirectory Z:\campagna
+```
 
 The window (`Start-CampaignUI.ps1`) shows the safety checks, the repetitions, the steps of the
 current repetition with their result, and the live log. "Avvia prossima ripetizione" asks for

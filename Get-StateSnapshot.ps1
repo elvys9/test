@@ -62,10 +62,9 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
 }
 
 . (Join-Path $PSScriptRoot 'FaultInjection.State.ps1')
-. (Join-Path $script:FiRepoRoot 'src\core\Environment.ps1')
 
 $inizio = Get-Date
-$ambiente = Get-AmbienteSistema
+$ambiente = Get-FiEnvironment
 $script:FiUseMpCache = $true
 $script:FiMpCache = $null
 

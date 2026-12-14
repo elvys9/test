@@ -1,32 +1,28 @@
 <#
 .SYNOPSIS
-    One-command launcher for the fault-injection campaign: downloads a pinned version and opens the window.
+    One-command launcher: downloads only this (injection) repository and opens the injection window.
 
 .DESCRIPTION
-    Meant to be run in an elevated PowerShell inside the test VM, for example:
+    Meant to be run in an elevated PowerShell inside the test VM:
 
-        $c=(irm https://api.github.com/repos/elvys9/test/commits/main).sha; & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/elvys9/test/$c/Start-FaultCampaign.ps1"))) -Commit $c -OutputDirectory Z:\campagna
+        $c=(irm https://api.github.com/repos/elvys9/test/commits/main).sha; & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/elvys9/test/$c/Start-FaultCampaign.ps1"))) -Commit $c
 
-    What it does, every time it is launched:
-    1. refuses to go on (before downloading anything) unless this is a VM and the session is
-       elevated; if the marker file C:\FAULT_INJECTION_OK.txt is missing, it asks to type the
-       computer name and creates it only on an exact match (Run-Campaign.ps1 and Inject-Faults.ps1
-       keep requiring the file)
-    2. downloads the campaign repository at the given commit (never a branch, so every repetition
-       runs exactly the same code)
-    3. if that repository does not contain the scanner (src/), downloads the scanner repository at
-       -ScannerCommit and places the campaign in experiments\fault-injection inside it
-    4. downloads HardeningKitty at the commit of the finding lists used for the mapping
-    5. unblocks the downloaded files, allows scripts for this PowerShell process only
-    6. prints the versions in use and appends them to <OutputDirectory>\launches.log, warning when
-       they differ from the previous launch of the same campaign
-    7. opens Start-CampaignUI.ps1 (or runs Run-Campaign.ps1 directly with -NoUi, or with
-       -PrepareOnly just moves into the campaign folder to use the scripts by hand)
+    Default (injection only): disables the Windows controls in the VM; you then use YOUR OWN scanner,
+    separately, to detect and fix them. The scanner is NOT downloaded in this mode.
+    1. refuses to go on (before downloading anything) unless this is a VM and the session is elevated;
+       if C:\FAULT_INJECTION_OK.txt is missing, it asks to type the computer name and creates it only
+       on an exact match (Inject-Faults.ps1 still requires the file)
+    2. downloads this repository at the given commit (never a branch) into C:\fi-campaign-src
+    3. unblocks the files, allows scripts for this PowerShell process only, prints the versions
+    4. opens Inject-UI.ps1 (the injection window)
 
-    The code is extracted under C:\fi-campaign-src, on the VM disk: the snapshot restore removes it and
-    the same command downloads the same version again. Results go to -OutputDirectory, which must be
-    shared with the host. The guard of Run-Campaign.ps1 stays the only way in: this launcher changes
-    nothing in Windows.
+    With -FullCampaign it instead runs the automated campaign (inject -> scan -> Auto-Fix -> rollback,
+    with HardeningKitty): only then it also downloads the scanner (-ScannerCommit) and HardeningKitty,
+    and opens Start-CampaignUI.ps1 (or Run-Campaign.ps1 with -NoUi).
+
+    The code is extracted under C:\fi-campaign-src on the VM disk: the snapshot restore removes it and
+    the same command downloads the same version again. The injector guard stays the only way in: this
+    launcher changes nothing in Windows beyond the consent file.
 
 .PARAMETER Commit
     Commit of the campaign repository to run (hex hash, 7-40 characters). Branch names are refused.
@@ -52,8 +48,12 @@
 .PARAMETER HardeningKittyCommit
     HardeningKitty commit to download (default: the finding lists used in docs/campagna_fault_injection.md).
 
+.PARAMETER FullCampaign
+    Run the automated campaign (also downloads the scanner and HardeningKitty) instead of the
+    injection-only window.
+
 .PARAMETER NoHardeningKitty
-    Do not download HardeningKitty: the audits are skipped.
+    With -FullCampaign: do not download HardeningKitty (the audits are skipped).
 
 .PARAMETER NoUi
     Run Run-Campaign.ps1 in this console instead of opening the window (requires -Confirm or -Confirm:$false).
@@ -89,6 +89,8 @@ param(
     [string]$HardeningKittyCommit = 'a7851b07cff5ca567e77d169575cf7c46bdea8ea',
 
     [switch]$NoHardeningKitty,
+
+    [switch]$FullCampaign,
 
     [switch]$NoUi,
 
@@ -183,23 +185,28 @@ if ($null -eq $runCampaign) {
 }
 $cartellaCampagna = $runCampaign.DirectoryName
 
-$radiceScanner = [System.IO.Path]::GetFullPath((Join-Path $cartellaCampagna '..\..'))
-$versioneScanner = "incluso in $repoCampagna"
-if (-not (Test-Path -LiteralPath (Join-Path $radiceScanner 'src\core\Runner.ps1'))) {
-    # Campaign-only repository: put it inside the scanner tree, where it expects to live
-    $radiceScanner = Get-FiGithubArchive -RepoName (ConvertTo-FiRepoName $ScannerRepo) -Ref $ScannerCommit
-    $destinazione = Join-Path $radiceScanner 'experiments\fault-injection'
-    [void][System.IO.Directory]::CreateDirectory($destinazione)
-    Copy-Item -Path (Join-Path $cartellaCampagna '*') -Destination $destinazione -Recurse -Force
-    $cartellaCampagna = $destinazione
-    $versioneScanner = "$ScannerRepo @ $ScannerCommit"
-}
-
+# The injector is standalone: by default only this repository is downloaded. The scanner and
+# HardeningKitty are fetched ONLY for the full automated campaign (-FullCampaign), which runs the
+# scanner itself. In the default injection flow you use your own scanner, separately.
+$versioneScanner = 'non scaricato (iniezione senza scanner)'
 $percorsoHk = ''
-if (-not $NoHardeningKitty) {
-    $percorsoHk = Get-FiGithubArchive -RepoName 'scipag/HardeningKitty' -Ref $HardeningKittyCommit
-    if (-not (Test-Path -LiteralPath (Join-Path $percorsoHk 'HardeningKitty.psm1'))) {
-        throw "HardeningKitty.psm1 non trovato in $percorsoHk"
+if ($FullCampaign) {
+    $radiceScanner = [System.IO.Path]::GetFullPath((Join-Path $cartellaCampagna '..\..'))
+    $versioneScanner = "incluso in $repoCampagna"
+    if (-not (Test-Path -LiteralPath (Join-Path $radiceScanner 'src\core\Runner.ps1'))) {
+        # Campaign-only repository: put it inside the scanner tree, where the full campaign expects it
+        $radiceScanner = Get-FiGithubArchive -RepoName (ConvertTo-FiRepoName $ScannerRepo) -Ref $ScannerCommit
+        $destinazione = Join-Path $radiceScanner 'experiments\fault-injection'
+        [void][System.IO.Directory]::CreateDirectory($destinazione)
+        Copy-Item -Path (Join-Path $cartellaCampagna '*') -Destination $destinazione -Recurse -Force
+        $cartellaCampagna = $destinazione
+        $versioneScanner = "$ScannerRepo @ $ScannerCommit"
+    }
+    if (-not $NoHardeningKitty) {
+        $percorsoHk = Get-FiGithubArchive -RepoName 'scipag/HardeningKitty' -Ref $HardeningKittyCommit
+        if (-not (Test-Path -LiteralPath (Join-Path $percorsoHk 'HardeningKitty.psm1'))) {
+            throw "HardeningKitty.psm1 non trovato in $percorsoHk"
+        }
     }
 }
 
@@ -234,15 +241,24 @@ if ($OutputDirectory) {
     }
 }
 
-# --- 6. Prepare only, window or console ----------------------------------------------
+# --- 6. Prepare only / default injection window / full automated campaign ------------
 if ($PrepareOnly) {
     Set-Location -LiteralPath $cartellaCampagna
     Write-Host ''
-    Write-Host 'Pronto. Sei nella cartella della campagna, ora puoi usare gli script, ad esempio:' -ForegroundColor Green
+    Write-Host 'Pronto. Sei nella cartella, ora puoi usare gli script, ad esempio:' -ForegroundColor Green
     Write-Host '  .\Inject-Faults.ps1 -List'
     Write-Host '  .\Inject-Faults.ps1 -Controls HOME-NET-003 -Mode Single -Confirm'
     return
 }
+
+if (-not $FullCampaign) {
+    # Default: injection only. No scanner here; use your own scanner separately.
+    $gt = if ($OutputDirectory) { Join-Path $OutputDirectory 'ground_truth.json' } else { Join-Path $cartellaCampagna 'ground_truth.json' }
+    & (Join-Path $cartellaCampagna 'Inject-UI.ps1') -GroundTruthPath $gt
+    return
+}
+
+# --- Full automated campaign (scanner + HardeningKitty already downloaded) ------------
 if ($NoUi) {
     if (-not $PSBoundParameters.ContainsKey('Confirm')) {
         throw 'Con -NoUi serve -Confirm (conferma) oppure -Confirm:$false, come per Run-Campaign.ps1.'

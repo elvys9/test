@@ -188,15 +188,78 @@ function Resolve-FiFaultIds {
     return @($ids | Select-Object -Unique)
 }
 
-function Get-FiControlCatalog {
+function Get-FiEnvironment {
     <#
     .SYNOPSIS
-        Reads catalog/home_profile.json (generated runtime catalog) and returns its controls keyed by ID.
+        Standalone Windows environment reader (edition, build, language, elevation). Reads the
+        registry directly so the injector does not depend on the scanner's Get-AmbienteSistema.
     #>
     [CmdletBinding()]
     param()
 
-    $percorso = Join-Path $script:FiRepoRoot 'catalog\home_profile.json'
+    $regPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    $editionId = 'Unknown'
+    $build = 'Unknown'
+    try {
+        $ntVer = Get-ItemProperty -LiteralPath $regPath -ErrorAction Stop
+        if ($ntVer.PSObject.Properties['EditionID']) { $editionId = [string]$ntVer.EditionID }
+        if ($ntVer.PSObject.Properties['CurrentBuildNumber']) { $build = [string]$ntVer.CurrentBuildNumber }
+        if ($ntVer.PSObject.Properties['UBR'] -and $null -ne $ntVer.UBR) { $build = "$build.$($ntVer.UBR)" }
+    }
+    catch { }
+
+    # Same mapping as the scanner: EditionID -> catalog edition name
+    $mappaEd = @{ 'Core' = 'Home'; 'CoreSingleLanguage' = 'Home'; 'Professional' = 'Pro'; 'Education' = 'Pro'; 'Enterprise' = 'Pro' }
+    $edition = if ($mappaEd.ContainsKey($editionId)) { $mappaEd[$editionId] } else { $editionId }
+
+    $isAdmin = $false
+    try {
+        $isAdmin = (New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    }
+    catch { }
+
+    $lingua = 'Unknown'
+    try { $lingua = [System.Globalization.CultureInfo]::InstalledUICulture.Name } catch { }
+
+    return [PSCustomObject]@{
+        Edition   = $edition
+        EditionId = $editionId
+        Build     = $build
+        Language  = $lingua
+        IsAdmin   = $isAdmin
+        PsVersion = $PSVersionTable.PSVersion.ToString()
+    }
+}
+
+function Get-FiControlCatalogPath {
+    <#
+    .SYNOPSIS
+        Locates home_profile.json: bundled next to the scripts first (standalone injector repo),
+        then the scanner catalog tree. Lets the injector run without the scanner.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $candidati = @(
+        (Join-Path $PSScriptRoot 'catalog\home_profile.json'),
+        (Join-Path $PSScriptRoot 'home_profile.json'),
+        (Join-Path $script:FiRepoRoot 'catalog\home_profile.json')
+    )
+    foreach ($p in $candidati) {
+        if (Test-Path -LiteralPath $p -PathType Leaf) { return $p }
+    }
+    throw "home_profile.json non trovato (cercato in: $($candidati -join '; '))."
+}
+
+function Get-FiControlCatalog {
+    <#
+    .SYNOPSIS
+        Reads home_profile.json (control catalog) and returns its controls keyed by ID.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $percorso = Get-FiControlCatalogPath
     $json = [System.IO.File]::ReadAllText($percorso, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
     $mappa = [ordered]@{}
     foreach ($c in @($json.controls)) {
