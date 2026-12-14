@@ -5,8 +5,9 @@ Injects known insecure configurations into a **Windows 11 test VM**, then checks
 **Auto-Fix Tutti** corrects them and whether the rollback restores the previous state.
 
 > **VM only.** These scripts weaken Windows security on purpose. They refuse to run unless the
-> machine is a VM (`KVM`, `QEMU` or `Virtual`), the file `C:\FAULT_INJECTION_OK.txt` exists and
-> PowerShell runs as Administrator. Every change is undone by **restoring the VM snapshot**.
+> machine is a VM (`KVM`, `QEMU` or `Virtual`), PowerShell runs as Administrator and the consent
+> file `C:\FAULT_INJECTION_OK.txt` exists. The first launch creates that file for you after you
+> type the computer name of the VM. Every change is undone by **restoring the VM snapshot**.
 
 ## ▶ Start — one command
 
@@ -37,10 +38,9 @@ The launcher also writes `launches.log` in the results folder and warns if the v
 1. Install Windows 11 in a VM (KVM/QEMU recommended).
 2. Windows Security → Virus & threat protection → Manage settings → **Tamper Protection = Off**
    (needed by the Defender faults; the scripts never bypass it).
-3. Create the consent file, in PowerShell as Administrator **inside the VM**:
-   ```powershell
-   New-Item -ItemType File -Path C:\FAULT_INJECTION_OK.txt -Force
-   ```
+3. Launch the command once: it asks you to type the computer name of the VM and creates the consent
+   file `C:\FAULT_INJECTION_OK.txt` (nothing to download or copy by hand). Do it **before** taking
+   the snapshot, so the file is already there after every restore.
 4. Recommended: run the scanner's **Auto-Fix Tutti** once and reboot, so that the controls start
    from "passed" (otherwise about 12 faults are not measurable).
 5. Take a VM snapshot from the host, e.g. `hardened`.
@@ -104,7 +104,9 @@ arrives as text and the script refuses to start).
 
 | Message | What to do |
 |---|---|
-| `AVVIO RIFIUTATO` / `CAMPAGNA RIFIUTATA` | read the reasons: not a VM, missing `C:\FAULT_INJECTION_OK.txt`, PowerShell not run as Administrator |
+| `AVVIO RIFIUTATO` / `CAMPAGNA RIFIUTATA` | read the reasons: not a VM or PowerShell not run as Administrator |
+| `Per confermare che e una VM di test scrivi il nome del computer` | type the name shown in brackets exactly: the launcher creates `C:\FAULT_INJECTION_OK.txt` and goes on |
+| `nome non confermato` | the typed name did not match; launch again |
 | `Tamper Protection attiva` | turn it off by hand, take the VM snapshot again |
 | `OutputDirectory ... disco di sistema` | use a folder shared with the host |
 | `tracce di un'iniezione precedente` / `non e nello stato pulito` | restore the VM snapshot and launch again |

@@ -8,8 +8,10 @@
         $c=(irm https://api.github.com/repos/elvys9/test/commits/main).sha; & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/elvys9/test/$c/Start-FaultCampaign.ps1"))) -Commit $c -OutputDirectory Z:\campagna
 
     What it does, every time it is launched:
-    1. refuses to go on (before downloading anything) unless this is a VM with the marker file
-       C:\FAULT_INJECTION_OK.txt and an elevated session - the same checks as Run-Campaign.ps1
+    1. refuses to go on (before downloading anything) unless this is a VM and the session is
+       elevated; if the marker file C:\FAULT_INJECTION_OK.txt is missing, it asks to type the
+       computer name and creates it only on an exact match (Run-Campaign.ps1 and Inject-Faults.ps1
+       keep requiring the file)
     2. downloads the campaign repository at the given commit (never a branch, so every repetition
        runs exactly the same code)
     3. if that repository does not contain the scanner (src/), downloads the scanner repository at
@@ -141,9 +143,6 @@ $cs = Get-CimInstance -ClassName Win32_ComputerSystem
 if (("$($cs.Manufacturer) $($cs.Model)") -notmatch '(?i)KVM|QEMU|Virtual') {
     $motivi += "questo host non risulta una VM (Manufacturer='$($cs.Manufacturer)', Model='$($cs.Model)')"
 }
-if (-not (Test-Path -LiteralPath 'C:\FAULT_INJECTION_OK.txt' -PathType Leaf)) {
-    $motivi += 'manca il file di consenso C:\FAULT_INJECTION_OK.txt (va creato a mano nella VM)'
-}
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $motivi += 'serve PowerShell aperto come amministratore'
@@ -152,6 +151,23 @@ if ($motivi.Count -gt 0) {
     Write-Host 'AVVIO RIFIUTATO, non e stato scaricato ne modificato nulla:' -ForegroundColor Red
     $motivi | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
     return
+}
+
+# Consent file: instead of preparing it by hand, confirm by typing the computer name (deliberate step)
+$fileConsenso = 'C:\FAULT_INJECTION_OK.txt'
+if (-not (Test-Path -LiteralPath $fileConsenso -PathType Leaf)) {
+    Write-Host ''
+    Write-Host "Manca il file di consenso $fileConsenso." -ForegroundColor Yellow
+    Write-Host "Questa macchina ($env:COMPUTERNAME, $($cs.Manufacturer) $($cs.Model)) verra resa insicura di proposito" -ForegroundColor Yellow
+    Write-Host 'e andra riportata allo stato iniziale ripristinando lo snapshot della VM.' -ForegroundColor Yellow
+    $risposta = Read-Host "Per confermare che e una VM di test scrivi il nome del computer ($env:COMPUTERNAME)"
+    if ([string]$risposta.Trim() -ne $env:COMPUTERNAME) {
+        Write-Host 'AVVIO RIFIUTATO: nome non confermato, non e stato scaricato ne modificato nulla.' -ForegroundColor Red
+        return
+    }
+    $nota = "Consenso fault injection confermato il $((Get-Date).ToString('o')) da $([Security.Principal.WindowsIdentity]::GetCurrent().Name) su $env:COMPUTERNAME ($($cs.Manufacturer) $($cs.Model))"
+    [System.IO.File]::WriteAllText($fileConsenso, $nota)
+    Write-Host "File di consenso creato: $fileConsenso" -ForegroundColor Green
 }
 
 # --- 2-4. Pinned downloads ---------------------------------------------------

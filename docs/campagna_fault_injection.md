@@ -38,7 +38,8 @@ the campaign only reads and calls the scanner's own functions (decision D9).
 
 - **Guard**: `Inject-Faults.ps1` and `Run-Campaign.ps1` refuse to start unless
   `Win32_ComputerSystem.Manufacturer`/`Model` match `KVM`, `QEMU` or `Virtual`, the marker file
-  `C:\FAULT_INJECTION_OK.txt` (created by hand) exists and the session is elevated.
+  `C:\FAULT_INJECTION_OK.txt` exists and the session is elevated. The file is created either by
+  hand or by the launcher, only after the user types the exact computer name of the VM.
   Verified on the physical development host: both scripts refuse and create no file.
 - **Explicit confirmation**: both scripts require `-Confirm` (prompt per fault / per repetition)
   or `-Confirm:$false` on the command line; without it they stop before any change.
